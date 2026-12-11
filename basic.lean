@@ -121,9 +121,9 @@ theorem XZ_mul (x z x' z' : Bits n) :
   rw [Matrix.mul_apply, Matrix.smul_apply, smul_eq_mul,
     Finset.sum_eq_single (b + x')]
   · simp only [XZ, show b + x' + x = b + (x + x') by abel, if_true]
-    split_ifs <;>
-      simp only [dotProduct_add, add_dotProduct, sgn_add_eq, mul_zero, zero_mul] <;>
-      ring
+    split_ifs
+    all_goals simp only [dotProduct_add, add_dotProduct, sgn_add_eq, mul_zero, zero_mul]
+    all_goals ring
   · intro c _ hc
     simp [XZ, hc]
   · intro h
@@ -140,6 +140,10 @@ theorem symp_add_left (u v w : Label n) : symp (u + v) w = symp u w + symp v w :
 theorem symp_comm (v w : Label n) : symp v w = symp w v := by
   unfold symp
   rw [dotProduct_comm v.1, dotProduct_comm v.2, add_comm]
+
+-- Additivity in the second argument follows from additivity in the first plus symmetry.
+theorem symp_add_right (u v w : Label n) : symp u (v + w) = symp u v + symp u w := by
+  rw [symp_comm u (v + w), symp_add_left, symp_comm v u, symp_comm w u]
 
 -- ω(v, v) is a sum of the form a + a in 𝔽₂.
 theorem symp_self (v : Label n) : symp v v = 0 := by
@@ -193,6 +197,12 @@ theorem pauli_sq (v : Label n) : pauli v * pauli v = 1 := by
       Complex.I_mul_I]
     simp
   rw [h, one_smul]
+
+-- Hermitian and squaring to one, so unitary.
+theorem pauli_mem_unitary (v : Label n) :
+    pauli v ∈ unitary (Matrix (Bits n) (Bits n) ℂ) := by
+  rw [Unitary.mem_iff]
+  constructor <;> rw [Matrix.star_eq_conjTranspose, pauli_hermitian, pauli_sq]
 
 /-! ## P6, P6′: product and bracket -/
 
@@ -250,6 +260,42 @@ theorem bracket_real (u w : Label n) (h : symp u w = 1) :
   simp only [smul_neg, sub_neg_eq_add, smul_smul, ← add_smul]
   congr 1
   ring
+
+-- Same as bracket_real, but the coefficient is nonzero: σ_u σ_w is invertible, so c ≠ 0.
+theorem bracket_real_ne_zero (u w : Label n) (h : symp u w = 1) :
+    ∃ r : ℝ, r ≠ 0 ∧ ⁅Complex.I • pauli u, Complex.I • pauli w⁆
+      = (r : ℂ) • (Complex.I • pauli (u + w)) := by
+  obtain ⟨c, hc, hstar⟩ := pauli_mul u w
+  -- c ≠ 0: otherwise σ_w = σ_u (σ_u σ_w) = 0, contradicting σ_w² = 1.
+  have hc0 : c ≠ 0 := by
+    rintro rfl
+    have hw : pauli w = 0 := by
+      calc pauli w = pauli u * (pauli u * pauli w) := by
+            rw [← mul_assoc, pauli_sq, one_mul]
+        _ = 0 := by rw [hc, zero_smul, mul_zero]
+    have h1 := pauli_sq w
+    rw [hw, mul_zero] at h1
+    exact zero_ne_one h1
+  have hcc := hstar h
+  have hwu : pauli w * pauli u = -(pauli u * pauli w) := by
+    rw [pauli_comm w u, symp_comm, h, sgn_one_eq, neg_one_smul]
+  have hre : c.re = 0 := by
+    have := congrArg Complex.re hcc
+    simp at this
+    linarith
+  have hr : ((2 * Complex.I * c).re : ℂ) = 2 * Complex.I * c := by
+    apply Complex.ext <;> simp [hre]
+  refine ⟨(2 * Complex.I * c).re, ?_, ?_⟩
+  · -- r = 0 would force 2 i c = 0, but 2, i, c are all nonzero.
+    intro h0
+    have h2 : 2 * Complex.I * c = 0 := by rw [← hr, h0, Complex.ofReal_zero]
+    simp [Complex.I_ne_zero, hc0] at h2
+  · rw [hr, Ring.lie_def]
+    simp only [smul_mul_smul_comm]
+    rw [hwu, hc]
+    simp only [smul_neg, sub_neg_eq_add, smul_smul, ← add_smul]
+    congr 1
+    ring
 
 /-! ## P7: trace -/
 

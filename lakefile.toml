@@ -13,4 +13,4 @@ rev = "v4.33.1"
 
 [[lean_lib]]
 name = "Pauli"
-roots = ["pauli_foundations"]
+roots = ["basic", "locality", "closure", "eastinKnill", "examples"]
